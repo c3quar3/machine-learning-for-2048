@@ -1,122 +1,68 @@
-# 2048 Reinforcement Learning (Tianshou + PyTorch)
+﻿# machine-learning-for-2048
 
-This project trains a DQN agent to play 2048 using a custom Gymnasium environment and Tianshou.
-
-## Features
-
-- Custom `Game2048Env` environment (`gymnasium.Env`)
-- DQN training with Tianshou (Double DQN enabled)
-- Checkpoint resume support
-- Early stopping based on evaluation reward
-- Periodic checkpoint saving
-- Best model saving
-- CLI playback for trained model
-- Monte Carlo baseline player for comparison
+A practical 2048 RL project with multiple training pipelines:
+- DQN training (`train.py`)
+- Behavior Cloning from Monte Carlo teacher (`train_bc.py`)
+- DAgger imitation refinement (`train_dagger.py`)
+- PPO fine-tuning from existing checkpoints (`train_ppo_finetune.py`)
+- Evaluation tools (`eval_agents.py`)
 
 ## Project Structure
 
-```text
-.
-|- core_2048.py        # 2048 game core logic
-|- env.py              # Gymnasium environment wrapper
-|- net.py              # Q-network
-|- wrapper.py          # Vectorized env factory
-|- train.py            # DQN training entry
-|- play.py             # Inference / play demo
-|- baseline.py         # Monte Carlo baseline
-|- utils.py            # CLI args, seed, log path
-|- requirements.txt
-|- requirements-lock.txt
-```
+- `core_2048.py`: 2048 game core logic
+- `env.py`: Gymnasium-compatible environment
+- `net.py`: neural network model
+- `train.py`: DQN training entry
+- `train_bc.py`: BC training entry
+- `train_dagger.py`: DAgger training entry
+- `train_ppo_finetune.py`: PPO fine-tuning entry
+- `eval_agents.py`: evaluate MC baseline or saved policies
+- `run_until_beats_mc.py`: automated training loop against MC baseline
 
 ## Requirements
 
-Use either flexible versions or locked versions.
+- Python 3.11 (recommended)
+- GPU optional but strongly recommended for long runs
 
-```powershell
-python -m pip install -r requirements.txt
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
 ```
 
-or
+## Quick Start
 
-```powershell
-python -m pip install -r requirements-lock.txt
+### 1) Evaluate Monte Carlo baseline
+
+```bash
+python eval_agents.py --mode mc --episodes 20 --searches 4 --depth 4 --max-steps 3000
 ```
 
-## Train
+### 2) Train BC policy
 
-```powershell
-python train.py --task test --epoch 100
+```bash
+python train_bc.py --device cuda --teacher-searches 24 --teacher-depth 10 --games 120 --epochs 18 --save-path log/bc/bc_policy.pth
 ```
 
-### Common Training Args
+### 3) Run DAgger
 
-- `--device`: `cpu` or `cuda`
-- `--batch-size`: batch size
-- `--lr`: learning rate
-- `--n-step`: n-step return horizon
-- `--target-update-freq`: target network update frequency
-- `--test-episodes`: evaluation episodes per epoch
-
-### Checkpoint / Resume / Early Stop
-
-- `--resume-path`: path to checkpoint (`.pth`)
-- `--checkpoint-interval`: save checkpoint every N epochs
-- `--early-stop-patience`: stop after N non-improving evals
-- `--early-stop-min-delta`: minimum reward improvement to reset patience
-
-Example:
-
-```powershell
-python train.py `
-  --epoch 100 `
-  --checkpoint-interval 5 `
-  --early-stop-patience 10 `
-  --early-stop-min-delta 0.5
+```bash
+python train_dagger.py --device cuda --rounds 6 --games-per-round 35 --teacher-searches 28 --teacher-depth 10 --init-model log/bc/bc_policy.pth --save-path log/dagger/dagger_latest.pth --best-path log/dagger/dagger_best.pth
 ```
 
-Resume example:
+### 4) PPO fine-tuning
 
-```powershell
-python train.py --resume-path log/test/<timestamp>/checkpoint_epoch_20.pth --epoch 100
+```bash
+python train_ppo_finetune.py --device cuda --resume-path log/ppo/your_checkpoint.pth --target-mean-score 6000 --save-path log/ppo/target6000_latest.pth --best-path log/ppo/target6000_best.pth --checkpoint-dir log/ppo/target6000_ckpt
 ```
 
-## Play with Trained Model
+### 5) Evaluate a saved policy
 
-The script auto-loads the latest `.pth` model under `log/`.
-
-```powershell
-python play.py
-```
-
-## Monte Carlo Baseline
-
-```powershell
-python baseline.py
-```
-
-## Output Artifacts
-
-Training logs and models are saved under:
-
-```text
-log/<task>/<timestamp>/
-```
-
-Typical files:
-
-- `policy.pth` (final model)
-- `best_policy.pth` (best eval model)
-- `checkpoint_epoch_*.pth` (periodic checkpoints)
-- TensorBoard event files
-
-## TensorBoard
-
-```powershell
-tensorboard --logdir log
+```bash
+python eval_agents.py --mode policy --model-path log/dagger/dagger_best.pth --episodes 40 --max-steps 3000 --device cuda --legal-mask
 ```
 
 ## Notes
 
-- `resume-path` restores policy weights and early-stop metadata.
-- Replay buffer and optimizer internals are not restored in the current implementation.
+- Checkpoints/logs are intentionally ignored by `.gitignore`.
+- This repository is kept source-only for clean collaboration.

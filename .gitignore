@@ -1,0 +1,36 @@
+﻿# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Packaging / build
+build/
+dist/
+*.egg-info/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Logs and temporary outputs
+*.log
+*.out
+*.tmp
+
+# Training artifacts
+log/
+checkpoints/
+
+# TensorBoard
+runs/
+
+# Local notes
+paused_training_summary.txt

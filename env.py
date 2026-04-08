@@ -23,14 +23,29 @@ class Game2048Env(gym.Env):
     def step(self, action):
         if not self.action_space.contains(int(action)):
             raise ValueError(f"Invalid action: {action}")
-
+        prev_board = np.asarray(self.game.get_board(), dtype=np.int32)
+        prev_empty_cells = int(np.count_nonzero(prev_board == 0))
         moved, raw_reward, is_over = self.game.step(int(action))
         observation = np.asarray(self.game.get_board(), dtype=np.int32)
 
-        reward = -1.0 if not moved else float(raw_reward)
+        empty_cells = int(np.count_nonzero(observation == 0))
+        delta_empty = empty_cells - prev_empty_cells
+        max_tile = int(observation.max(initial=0))
+
+        reward = float(raw_reward) + 0.2 * float(delta_empty)
+        reward += 0.05 * np.log2(max(max_tile, 1))
+        if not moved:
+            reward = -2.0
         terminated = is_over
         truncated = False
-        info = {"score": self.game._score, "moved": moved}
+        info = {
+            "score": self.game._score,
+            "moved": moved,
+            "raw_reward": float(raw_reward),
+            "empty_cells": empty_cells,
+            "delta_empty": delta_empty,
+            "max_tile": max_tile,
+        }
         return observation, reward, terminated, truncated, info
 
     def render(self):

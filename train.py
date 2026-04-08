@@ -34,7 +34,27 @@ def _load_checkpoint(policy, checkpoint_path, device):
         metadata["best_checkpoint_path"] = payload.get("best_checkpoint_path")
         return metadata
 
-    policy.load_state_dict(payload)
+    if isinstance(payload, dict):
+        raw_keys = list(payload.keys())
+
+        # Tianshou 2.x policy checkpoint style: "policy.model.xxx"
+        if raw_keys and any(key.startswith("policy.model.") for key in raw_keys):
+            cleaned_state = {}
+            for key, value in payload.items():
+                if key.startswith("policy."):
+                    cleaned_state[key.replace("policy.", "", 1)] = value
+            policy.load_state_dict(cleaned_state, strict=False)
+            return metadata
+
+        # Pure model state dict style
+        if raw_keys and all(
+            key.startswith("model.") or key.startswith("optim") or key.startswith("_")
+            for key in raw_keys
+        ):
+            policy.load_state_dict(payload, strict=False)
+            return metadata
+
+    policy.load_state_dict(payload, strict=False)
     return metadata
 
 
@@ -178,4 +198,3 @@ def train():
 
 if __name__ == "__main__":
     train()
-
